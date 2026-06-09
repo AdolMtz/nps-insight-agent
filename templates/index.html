@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NPS Insight Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e1e4e8; min-height: 100vh; }
+
+    header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 18px; font-weight: 600; color: #58a6ff; }
+    header span { font-size: 12px; color: #8b949e; background: #21262d; padding: 2px 8px; border-radius: 12px; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 2rem; }
+    .metric-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+    }
+    .metric-card .label { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    .metric-card .value { font-size: 26px; font-weight: 700; }
+    .metric-card .sub { font-size: 12px; color: #8b949e; margin-top: 2px; }
+    .nps-value { color: #58a6ff; }
+    .good { color: #3fb950; }
+    .warn { color: #d29922; }
+    .bad { color: #f85149; }
+
+    .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+    .card h3 { font-size: 13px; font-weight: 600; color: #8b949e; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 1rem; }
+
+    .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .bar-label { font-size: 12px; color: #e1e4e8; min-width: 90px; }
+    .bar-track { flex: 1; height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 3px; background: #58a6ff; }
+    .bar-val { font-size: 12px; color: #8b949e; min-width: 30px; text-align: right; }
+
+    .chat-section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
+    .chat-header { padding: 1rem 1.25rem; border-bottom: 1px solid #30363d; display: flex; align-items: center; gap: 8px; }
+    .chat-header h2 { font-size: 14px; font-weight: 600; }
+    .chat-header .dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; }
+    .chat-messages { height: 320px; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 12px; }
+
+    .msg { max-width: 80%; padding: .75rem 1rem; border-radius: 8px; font-size: 14px; line-height: 1.6; }
+    .msg.user { background: #1f6feb; color: #fff; align-self: flex-end; border-radius: 8px 8px 2px 8px; }
+    .msg.agent { background: #21262d; color: #e1e4e8; align-self: flex-start; border-radius: 8px 8px 8px 2px; border: 1px solid #30363d; }
+    .msg.agent .sender { font-size: 11px; color: #58a6ff; font-weight: 600; margin-bottom: 4px; }
+    .msg.thinking { color: #8b949e; font-style: italic; }
+
+    .chat-input { display: flex; gap: 8px; padding: 1rem 1.25rem; border-top: 1px solid #30363d; }
+    .chat-input input {
+      flex: 1;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: .6rem 1rem;
+      color: #e1e4e8;
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-input input:focus { border-color: #58a6ff; }
+    .chat-input button {
+      background: #238636;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: .6rem 1.25rem;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .chat-input button:hover { background: #2ea043; }
+    .chat-input button:disabled { background: #21262d; color: #8b949e; cursor: not-allowed; }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: .75rem 1.25rem; border-top: 1px solid #30363d; }
+    .suggestion {
+      font-size: 12px;
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #8b949e;
+      border-radius: 20px;
+      padding: 4px 12px;
+      cursor: pointer;
+    }
+    .suggestion:hover { border-color: #58a6ff; color: #58a6ff; }
+
+    @media (max-width: 700px) { .main-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>NPS Insight Agent</h1>
+  <span>Powered by GitHub Copilot</span>
+  <span style="margin-left:auto">Agents League Hackathon 2026</span>
+</header>
+
+<div class="container">
+
+  <div class="metrics">
+    <div class="metric-card">
+      <div class="label">NPS Score</div>
+      <div class="value nps-value">{{ stats.nps_score }}</div>
+      <div class="sub">Net Promoter Score</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Promotores</div>
+      <div class="value good">{{ stats.promoters }}</div>
+      <div class="sub">NPS ≥ 9</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Pasivos</div>
+      <div class="value warn">{{ stats.passives }}</div>
+      <div class="sub">NPS 7–8</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Detractores</div>
+      <div class="value bad">{{ stats.detractors }}</div>
+      <div class="sub">NPS ≤ 6</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Satisfacción promedio</div>
+      <div class="value" style="color:#e1e4e8">{{ stats.avg_satisfaction }}</div>
+      <div class="sub">de 5.0</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">Total respuestas</div>
+      <div class="value" style="color:#e1e4e8">{{ stats.total_responses }}</div>
+      <div class="sub">encuestas</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <h3>NPS por membresía</h3>
+      {% set max_m = stats.nps_by_membership.values() | max %}
+      {% for k, v in stats.nps_by_membership.items() %}
+      <div class="bar-row">
+        <span class="bar-label">{{ k }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ (v / 10 * 100) | round }}%"></div></div>
+        <span class="bar-val">{{ v }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="card">
+      <h3>NPS por grupo de edad</h3>
+      {% for k, v in stats.nps_by_age.items() %}
+      <div class="bar-row">
+        <span class="bar-label">{{ k }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ (v / 10 * 100) | round }}%"></div></div>
+        <span class="bar-val">{{ v }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="chat-section">
+    <div class="chat-header">
+      <div class="dot"></div>
+      <h2>Pregunta al agente</h2>
+    </div>
+    <div class="chat-messages" id="messages">
+      <div class="msg agent">
+        <div class="sender">NPS Agent</div>
+        Hola, soy tu agente de análisis NPS. Puedo responder preguntas sobre satisfacción de clientes, segmentos, tendencias y recomendaciones. ¿Qué quieres saber?
+      </div>
+    </div>
+    <div class="suggestions">
+      <span class="suggestion" onclick="suggest(this)">¿Cuál es el NPS general?</span>
+      <span class="suggestion" onclick="suggest(this)">¿Qué membresía tiene peor desempeño?</span>
+      <span class="suggestion" onclick="suggest(this)">¿Qué recomendaciones tienes?</span>
+      <span class="suggestion" onclick="suggest(this)">¿Cómo está la satisfacción por género?</span>
+      <span class="suggestion" onclick="suggest(this)">¿Quiénes son los detractores?</span>
+    </div>
+    <div class="chat-input">
+      <input type="text" id="question" placeholder="Escribe tu pregunta sobre los datos NPS..." onkeydown="if(event.key==='Enter') sendQuestion()" />
+      <button id="sendBtn" onclick="sendQuestion()">Enviar</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function suggest(el) {
+    document.getElementById('question').value = el.textContent;
+    sendQuestion();
+  }
+
+  async function sendQuestion() {
+    const input = document.getElementById('question');
+    const btn = document.getElementById('sendBtn');
+    const q = input.value.trim();
+    if (!q) return;
+
+    addMessage(q, 'user');
+    input.value = '';
+    btn.disabled = true;
+
+    const thinking = addMessage('Analizando datos...', 'agent thinking');
+
+    try {
+      const res = await fetch('/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q })
+      });
+      const data = await res.json();
+      thinking.remove();
+      const msg = addMessage('', 'agent');
+      msg.innerHTML = '<div class="sender">NPS Agent</div>' + formatAnswer(data.answer);
+    } catch (e) {
+      thinking.remove();
+      addMessage('Error al conectar con el agente.', 'agent');
+    }
+
+    btn.disabled = false;
+    input.focus();
+  }
+
+  function formatAnswer(text) {
+    return text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+  }
+
+  function addMessage(text, type) {
+    const box = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = 'msg ' + type;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    return div;
+  }
+</script>
+</body>
+</html>
